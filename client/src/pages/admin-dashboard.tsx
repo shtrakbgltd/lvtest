@@ -381,15 +381,44 @@ export default function AdminDashboard() {
                                 View Results
                               </Button>
                             ) : (
-                              <span className="text-neutral-400 text-sm">View Results</span>
+                              <Button
+                                size="sm"
+                                variant="link"
+                                onClick={() => {
+                                  const testLink = `${window.location.protocol}//${window.location.host}/test/${candidate.testToken}`;
+                                  setGeneratedLink(testLink);
+                                  setShowGeneratedLink(true);
+                                }}
+                                className="text-brand-blue hover:text-blue-700 p-0"
+                              >
+                                View Link
+                              </Button>
                             )}
-                            <Button
-                              size="sm"
-                              variant="link"
-                              className="text-neutral-500 hover:text-gray-700 p-0"
-                            >
-                              Resend
-                            </Button>
+                            {candidate.status !== "completed" && candidate.status !== "expired" && (
+                              <Button
+                                size="sm"
+                                variant="link"
+                                onClick={async () => {
+                                  try {
+                                    const testLink = `${window.location.protocol}//${window.location.host}/test/${candidate.testToken}`;
+                                    await navigator.clipboard.writeText(testLink);
+                                    toast({
+                                      title: "Link copied!",
+                                      description: "Test link copied to clipboard",
+                                    });
+                                  } catch (error) {
+                                    toast({
+                                      title: "Copy failed",
+                                      description: "Please copy the link manually",
+                                      variant: "destructive",
+                                    });
+                                  }
+                                }}
+                                className="text-neutral-500 hover:text-gray-700 p-0"
+                              >
+                                Copy Link
+                              </Button>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
