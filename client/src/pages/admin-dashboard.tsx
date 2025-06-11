@@ -1,0 +1,406 @@
+import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Users, CheckCircle, Clock, XCircle, UserPlus, List, Filter, Download, LogOut, UserCircle, Layers, Copy } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import { insertCandidateSchema } from "@shared/schema";
+
+type CandidateForm = z.infer<typeof insertCandidateSchema>;
+
+export default function AdminDashboard() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [generatedLink, setGeneratedLink] = useState<string>("");
+  const [showGeneratedLink, setShowGeneratedLink] = useState(false);
+
+  // Check auth on mount
+  useEffect(() => {
+    const token = localStorage.getItem("adminToken");
+    if (!token) {
+      setLocation("/admin");
+    }
+  }, [setLocation]);
+
+  const form = useForm<CandidateForm>({
+    resolver: zodResolver(insertCandidateSchema),
+    defaultValues: {
+      firstName: "",
+      lastName: "",
+      email: "",
+    },
+  });
+
+  // Get dashboard stats
+  const { data: stats } = useQuery({
+    queryKey: ["/api/admin/stats"],
+    queryFn: async () => {
+      const response = await fetch("/api/admin/stats", {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("adminToken")}`,
+        },
+      });
+      if (!response.ok) throw new Error("Failed to fetch stats");
+      return response.json();
+    },
+  });
+
+  // Get candidates list
+  const { data: candidates } = useQuery({
+    queryKey: ["/api/admin/candidates"],
+    queryFn: async () => {
+      const response = await fetch("/api/admin/candidates", {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("adminToken")}`,
+        },
+      });
+      if (!response.ok) throw new Error("Failed to fetch candidates");
+      return response.json();
+    },
+  });
+
+  const addCandidateMutation = useMutation({
+    mutationFn: async (data: CandidateForm) => {
+      const response = await fetch("/api/admin/candidates", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("adminToken")}`,
+        },
+        body: JSON.stringify(data),
+      });
+      if (!response.ok) throw new Error("Failed to create candidate");
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/candidates"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      
+      setGeneratedLink(data.testLink);
+      setShowGeneratedLink(true);
+      
+      toast({
+        title: "Test link generated!",
+        description: "Candidate added successfully. Send the link to begin the test.",
+      });
+      
+      form.reset();
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create candidate",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleLogout = () => {
+    localStorage.removeItem("adminToken");
+    localStorage.removeItem("adminUser");
+    setLocation("/admin");
+  };
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(generatedLink);
+      toast({
+        title: "Link copied!",
+        description: "Test link copied to clipboard",
+      });
+    } catch (error) {
+      toast({
+        title: "Copy failed",
+        description: "Please copy the link manually",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "completed":
+        return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Completed</Badge>;
+      case "in_progress":
+        return <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">In Progress</Badge>;
+      case "expired":
+        return <Badge className="bg-red-100 text-red-800 hover:bg-red-100">Expired</Badge>;
+      default:
+        return <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-100">Pending</Badge>;
+    }
+  };
+
+  const onSubmit = (data: CandidateForm) => {
+    addCandidateMutation.mutate(data);
+  };
+
+  const adminUser = JSON.parse(localStorage.getItem("adminUser") || "{}");
+
+  return (
+    <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 bg-neutral-50 min-h-screen">
+      {/* Header */}
+      <div className="flex justify-between items-center mb-8">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Admin Dashboard</h1>
+          <p className="text-neutral-500 mt-1">Manage candidates and monitor test results</p>
+        </div>
+        <div className="flex items-center space-x-4">
+          <div className="flex items-center text-sm text-neutral-500">
+            <UserCircle className="mr-2" size={16} />
+            <span>{adminUser.username || "Administrator"}</span>
+          </div>
+          <Button
+            onClick={handleLogout}
+            variant="destructive"
+            size="sm"
+          >
+            <LogOut className="mr-2" size={16} />
+            Logout
+          </Button>
+        </div>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+        <Card className="border-neutral-200">
+          <CardContent className="p-6">
+            <div className="flex items-center">
+              <div className="p-3 rounded-full bg-blue-100">
+                <Users className="text-brand-blue" size={24} />
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-neutral-500">Total Candidates</p>
+                <p className="text-2xl font-bold text-gray-900">{stats?.totalCandidates || 0}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card className="border-neutral-200">
+          <CardContent className="p-6">
+            <div className="flex items-center">
+              <div className="p-3 rounded-full bg-green-100">
+                <CheckCircle className="text-brand-green" size={24} />
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-neutral-500">Completed Tests</p>
+                <p className="text-2xl font-bold text-gray-900">{stats?.completedTests || 0}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card className="border-neutral-200">
+          <CardContent className="p-6">
+            <div className="flex items-center">
+              <div className="p-3 rounded-full bg-yellow-100">
+                <Clock className="text-yellow-600" size={24} />
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-neutral-500">In Progress</p>
+                <p className="text-2xl font-bold text-gray-900">{stats?.inProgress || 0}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card className="border-neutral-200">
+          <CardContent className="p-6">
+            <div className="flex items-center">
+              <div className="p-3 rounded-full bg-red-100">
+                <XCircle className="text-red-500" size={24} />
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-neutral-500">Incomplete</p>
+                <p className="text-2xl font-bold text-gray-900">{stats?.incomplete || 0}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Add New Candidate Form */}
+        <div className="lg:col-span-1">
+          <Card className="border-neutral-200">
+            <CardHeader>
+              <CardTitle className="flex items-center text-lg">
+                <UserPlus className="mr-2 text-brand-blue" size={20} />
+                Add New Candidate
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                <div>
+                  <Label htmlFor="firstName">First Name</Label>
+                  <Input
+                    id="firstName"
+                    placeholder="Enter first name"
+                    className="border-neutral-200 focus:ring-brand-blue focus:border-brand-blue"
+                    {...form.register("firstName")}
+                  />
+                  {form.formState.errors.firstName && (
+                    <p className="text-red-500 text-sm mt-1">{form.formState.errors.firstName.message}</p>
+                  )}
+                </div>
+                
+                <div>
+                  <Label htmlFor="lastName">Last Name</Label>
+                  <Input
+                    id="lastName"
+                    placeholder="Enter last name" 
+                    className="border-neutral-200 focus:ring-brand-blue focus:border-brand-blue"
+                    {...form.register("lastName")}
+                  />
+                  {form.formState.errors.lastName && (
+                    <p className="text-red-500 text-sm mt-1">{form.formState.errors.lastName.message}</p>
+                  )}
+                </div>
+                
+                <div>
+                  <Label htmlFor="email">Email Address</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="Enter email address"
+                    className="border-neutral-200 focus:ring-brand-blue focus:border-brand-blue"
+                    {...form.register("email")}
+                  />
+                  {form.formState.errors.email && (
+                    <p className="text-red-500 text-sm mt-1">{form.formState.errors.email.message}</p>
+                  )}
+                </div>
+                
+                <Button
+                  type="submit"
+                  className="w-full bg-brand-blue hover:bg-blue-700"
+                  disabled={addCandidateMutation.isPending}
+                >
+                  <Layers className="mr-2" size={16} />
+                  {addCandidateMutation.isPending ? "Creating..." : "Create Test Link"}
+                </Button>
+              </form>
+              
+              {/* Generated Link Display */}
+              {showGeneratedLink && (
+                <div className="mt-6 p-4 bg-green-50 border border-green-200 rounded-lg">
+                  <h4 className="text-sm font-medium text-green-800 mb-2">Test Link Generated!</h4>
+                  <div className="flex items-center space-x-2">
+                    <Input
+                      readOnly
+                      value={generatedLink}
+                      className="flex-1 bg-white border-green-300 text-sm"
+                    />
+                    <Button
+                      size="sm"
+                      onClick={copyLink}
+                      className="bg-green-600 hover:bg-green-700"
+                    >
+                      <Copy size={16} />
+                    </Button>
+                  </div>
+                  <p className="text-xs text-green-600 mt-2">Link expires in 24 hours. Send this to the candidate.</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Candidates List */}
+        <div className="lg:col-span-2">
+          <Card className="border-neutral-200">
+            <CardHeader>
+              <div className="flex justify-between items-center">
+                <CardTitle className="flex items-center text-lg">
+                  <List className="mr-2 text-brand-blue" size={20} />
+                  Recent Candidates
+                </CardTitle>
+                <div className="flex space-x-2">
+                  <Button variant="ghost" size="sm">
+                    <Filter className="mr-1" size={16} />
+                    Filter
+                  </Button>
+                  <Button variant="ghost" size="sm">
+                    <Download className="mr-1" size={16} />
+                    Export
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-neutral-50">
+                      <TableHead>Candidate</TableHead>
+                      <TableHead>Email</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Created</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {candidates?.map((candidate: any) => (
+                      <TableRow key={candidate.id} className="hover:bg-neutral-50">
+                        <TableCell>
+                          <div className="flex items-center">
+                            <div className="h-10 w-10 rounded-full bg-brand-blue flex items-center justify-center text-white font-medium text-sm">
+                              {candidate.firstName[0]}{candidate.lastName[0]}
+                            </div>
+                            <div className="ml-4">
+                              <div className="text-sm font-medium text-gray-900">
+                                {candidate.firstName} {candidate.lastName}
+                              </div>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-sm text-neutral-500">{candidate.email}</TableCell>
+                        <TableCell>{getStatusBadge(candidate.status)}</TableCell>
+                        <TableCell className="text-sm text-neutral-500">
+                          {new Date(candidate.createdAt).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex space-x-2">
+                            {candidate.status === "completed" ? (
+                              <Button
+                                size="sm"
+                                variant="link"
+                                onClick={() => setLocation(`/admin/results/${candidate.id}`)}
+                                className="text-brand-blue hover:text-blue-700 p-0"
+                              >
+                                View Results
+                              </Button>
+                            ) : (
+                              <span className="text-neutral-400 text-sm">View Results</span>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="link"
+                              className="text-neutral-500 hover:text-gray-700 p-0"
+                            >
+                              Resend
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

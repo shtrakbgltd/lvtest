@@ -1,0 +1,289 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { insertCandidateSchema, insertTestSessionSchema, updateTestSessionSchema } from "@shared/schema";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import { nanoid } from "nanoid";
+
+const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
+
+// Middleware to verify admin JWT token
+function verifyAdmin(req: any, res: any, next: any) {
+  const token = req.headers.authorization?.split(' ')[1];
+  
+  if (!token) {
+    return res.status(401).json({ message: "No token provided" });
+  }
+  
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    req.user = decoded;
+    next();
+  } catch (error) {
+    return res.status(401).json({ message: "Invalid token" });
+  }
+}
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Admin login
+  app.post("/api/admin/login", async (req, res) => {
+    try {
+      const { username, password } = req.body;
+      
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+      
+      const isValidPassword = await bcrypt.compare(password, user.password);
+      if (!isValidPassword) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+      
+      const token = jwt.sign({ id: user.id, username: user.username }, JWT_SECRET, { expiresIn: '24h' });
+      
+      res.json({ token, user: { id: user.id, username: user.username } });
+    } catch (error) {
+      console.error("Login error:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Get dashboard stats
+  app.get("/api/admin/stats", verifyAdmin, async (req, res) => {
+    try {
+      const stats = await storage.getDashboardStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Stats error:", error);
+      res.status(500).json({ message: "Failed to fetch stats" });
+    }
+  });
+
+  // Add new candidate
+  app.post("/api/admin/candidates", verifyAdmin, async (req, res) => {
+    try {
+      const candidateData = insertCandidateSchema.parse(req.body);
+      
+      // Generate unique test token
+      const testToken = nanoid(32);
+      
+      // Set expiration to 24 hours from now
+      const expiresAt = new Date();
+      expiresAt.setHours(expiresAt.getHours() + 24);
+      
+      const candidate = await storage.createCandidate({
+        ...candidateData,
+        testToken,
+        expiresAt
+      });
+      
+      res.json({ 
+        candidate,
+        testLink: `${req.protocol}://${req.get('host')}/test/${testToken}`
+      });
+    } catch (error) {
+      console.error("Create candidate error:", error);
+      res.status(500).json({ message: "Failed to create candidate" });
+    }
+  });
+
+  // Get candidates list
+  app.get("/api/admin/candidates", verifyAdmin, async (req, res) => {
+    try {
+      const candidates = await storage.getCandidatesWithTestResults();
+      res.json(candidates);
+    } catch (error) {
+      console.error("Get candidates error:", error);
+      res.status(500).json({ message: "Failed to fetch candidates" });
+    }
+  });
+
+  // Get test results for a candidate
+  app.get("/api/admin/candidates/:id/results", verifyAdmin, async (req, res) => {
+    try {
+      const candidateId = parseInt(req.params.id);
+      const results = await storage.getTestResults(candidateId);
+      
+      if (!results) {
+        return res.status(404).json({ message: "Results not found" });
+      }
+      
+      res.json(results);
+    } catch (error) {
+      console.error("Get results error:", error);
+      res.status(500).json({ message: "Failed to fetch results" });
+    }
+  });
+
+  // Start test session (candidate endpoint)
+  app.get("/api/test/:token/start", async (req, res) => {
+    try {
+      const { token } = req.params;
+      
+      const candidate = await storage.getCandidateByToken(token);
+      if (!candidate) {
+        return res.status(404).json({ message: "Invalid test link" });
+      }
+      
+      // Check if token is expired
+      if (new Date() > candidate.expiresAt) {
+        await storage.updateCandidateStatus(candidate.id, 'expired');
+        return res.status(410).json({ message: "Test link has expired" });
+      }
+      
+      // Check if test is already completed
+      if (candidate.status === 'completed') {
+        return res.status(410).json({ message: "Test has already been completed" });
+      }
+      
+      // Create or get existing test session
+      let testSession = await storage.getTestSessionByCandidate(candidate.id);
+      
+      if (!testSession) {
+        testSession = await storage.createTestSession({
+          candidateId: candidate.id,
+          responses: {},
+          latencies: {},
+          currentPage: 0,
+          timeRemaining: 600 // 10 minutes
+        });
+        
+        // Update candidate status to in_progress
+        await storage.updateCandidateStatus(candidate.id, 'in_progress');
+      }
+      
+      res.json({
+        candidate: {
+          firstName: candidate.firstName,
+          lastName: candidate.lastName
+        },
+        session: testSession
+      });
+    } catch (error) {
+      console.error("Start test error:", error);
+      res.status(500).json({ message: "Failed to start test" });
+    }
+  });
+
+  // Update test session (save progress)
+  app.post("/api/test/:token/session", async (req, res) => {
+    try {
+      const { token } = req.params;
+      const updateData = updateTestSessionSchema.parse(req.body);
+      
+      const candidate = await storage.getCandidateByToken(token);
+      if (!candidate) {
+        return res.status(404).json({ message: "Invalid test link" });
+      }
+      
+      const testSession = await storage.getTestSessionByCandidate(candidate.id);
+      if (!testSession) {
+        return res.status(404).json({ message: "Test session not found" });
+      }
+      
+      const updatedSession = await storage.updateTestSession(testSession.id, updateData);
+      res.json(updatedSession);
+    } catch (error) {
+      console.error("Update session error:", error);
+      res.status(500).json({ message: "Failed to update session" });
+    }
+  });
+
+  // Complete test (calculate scores)
+  app.post("/api/test/:token/complete", async (req, res) => {
+    try {
+      const { token } = req.params;
+      
+      const candidate = await storage.getCandidateByToken(token);
+      if (!candidate) {
+        return res.status(404).json({ message: "Invalid test link" });
+      }
+      
+      const testSession = await storage.getTestSessionByCandidate(candidate.id);
+      if (!testSession) {
+        return res.status(404).json({ message: "Test session not found" });
+      }
+      
+      // Calculate scores
+      const scores = calculateLSRPScores(testSession.responses as Record<string, number>);
+      
+      // Update test session with completion data
+      await storage.updateTestSession(testSession.id, {
+        completedAt: new Date(),
+        primaryPsychopathyScore: scores.primaryPsychopathy,
+        secondaryPsychopathyScore: scores.secondaryPsychopathy,
+        totalScore: scores.total,
+        timeRemaining: 0
+      });
+      
+      // Update candidate status
+      await storage.updateCandidateStatus(candidate.id, 'completed');
+      
+      res.json({ message: "Test completed successfully" });
+    } catch (error) {
+      console.error("Complete test error:", error);
+      res.status(500).json({ message: "Failed to complete test" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}
+
+// LSRP Scoring Algorithm
+function calculateLSRPScores(responses: Record<string, number>) {
+  const questions = [
+    // Primary Psychopathy questions with reverse scoring indicators
+    { id: "q1PP", reverse: false, subscale: "PP" },
+    { id: "q2PP", reverse: false, subscale: "PP" },
+    { id: "q3PP", reverse: false, subscale: "PP" },
+    { id: "q4PP", reverse: false, subscale: "PP" },
+    { id: "q5PP", reverse: false, subscale: "PP" },
+    { id: "q6PP", reverse: false, subscale: "PP" },
+    { id: "q7PP", reverse: false, subscale: "PP" },
+    { id: "q8PP", reverse: false, subscale: "PP" },
+    { id: "q9PP", reverse: false, subscale: "PP" },
+    { id: "q10RPP", reverse: true, subscale: "PP" },
+    { id: "q11PP", reverse: false, subscale: "PP" },
+    { id: "q12RPP", reverse: true, subscale: "PP" },
+    { id: "q13PP", reverse: false, subscale: "PP" },
+    { id: "q14RPP", reverse: true, subscale: "PP" },
+    { id: "q15RPP", reverse: true, subscale: "PP" },
+    { id: "q16RPP", reverse: true, subscale: "PP" },
+    // Secondary Psychopathy questions
+    { id: "q17SP", reverse: false, subscale: "SP" },
+    { id: "q18SP", reverse: false, subscale: "SP" },
+    { id: "q19RSP", reverse: true, subscale: "SP" },
+    { id: "q20SP", reverse: false, subscale: "SP" },
+    { id: "q21SP", reverse: false, subscale: "SP" },
+    { id: "q22SP", reverse: false, subscale: "SP" },
+    { id: "q23RSP", reverse: true, subscale: "SP" },
+    { id: "q24SP", reverse: false, subscale: "SP" },
+    { id: "q25SP", reverse: false, subscale: "SP" },
+    { id: "q26SP", reverse: false, subscale: "SP" },
+  ];
+  
+  let primaryPsychopathy = 0;
+  let secondaryPsychopathy = 0;
+  
+  questions.forEach(question => {
+    const response = responses[question.id];
+    if (response !== undefined) {
+      const score = question.reverse ? (5 - response) : response;
+      
+      if (question.subscale === "PP") {
+        primaryPsychopathy += score;
+      } else {
+        secondaryPsychopathy += score;
+      }
+    }
+  });
+  
+  return {
+    primaryPsychopathy,
+    secondaryPsychopathy,
+    total: primaryPsychopathy + secondaryPsychopathy
+  };
+}
