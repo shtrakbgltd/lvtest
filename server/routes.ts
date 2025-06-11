@@ -232,7 +232,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   return httpServer;
 }
 
-// LSRP Scoring Algorithm
+// Self-Assessment Scoring Algorithm
 function calculateLSRPScores(responses: Record<string, number>) {
   const questions = [
     // Primary Psychopathy questions with reverse scoring indicators

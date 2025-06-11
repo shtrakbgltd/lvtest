@@ -1,4 +1,4 @@
-// LSRP Questions from the PHP file
+// Self-Assessment Questions
 export const lsrpQuestions = [
   // Primary Psychopathy (PP)
   { id: "q1PP", text: "Success is based on survival of the fittest; I am not concerned about the losers.", reverse: false },

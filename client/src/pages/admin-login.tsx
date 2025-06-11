@@ -71,7 +71,7 @@ export default function AdminLogin() {
           <div className="mx-auto h-16 w-16 bg-brand-blue rounded-full flex items-center justify-center mb-6">
             <ClipboardList className="text-white text-2xl" size={32} />
           </div>
-          <h2 className="text-3xl font-bold text-gray-900">LSRP Testing Platform</h2>
+          <h2 className="text-3xl font-bold text-gray-900">Self-Assessment Testing Platform</h2>
           <p className="mt-2 text-sm text-neutral-500">Administrator Access</p>
         </div>
         

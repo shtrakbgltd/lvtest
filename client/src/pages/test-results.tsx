@@ -142,10 +142,10 @@ export default function TestResults() {
             </CardContent>
           </Card>
 
-          {/* Primary Psychopathy */}
+          {/* Primary Score */}
           <Card className="border-neutral-200">
             <CardHeader>
-              <CardTitle>Primary Psychopathy (PP)</CardTitle>
+              <CardTitle>Primary Scale (PS)</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="flex items-center justify-between mb-2">
@@ -155,14 +155,14 @@ export default function TestResults() {
                 <span className="text-sm text-neutral-500">out of {primaryMaxScore}</span>
               </div>
               <Progress value={primaryPercentage} className="h-2 mb-2" />
-              <p className="text-xs text-neutral-500">Measures callous, manipulative traits</p>
+              <p className="text-xs text-neutral-500">Measures interpersonal traits</p>
             </CardContent>
           </Card>
 
-          {/* Secondary Psychopathy */}
+          {/* Secondary Score */}
           <Card className="border-neutral-200">
             <CardHeader>
-              <CardTitle>Secondary Psychopathy (SP)</CardTitle>
+              <CardTitle>Secondary Scale (SS)</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="flex items-center justify-between mb-2">
@@ -172,7 +172,7 @@ export default function TestResults() {
                 <span className="text-sm text-neutral-500">out of {secondaryMaxScore}</span>
               </div>
               <Progress value={secondaryPercentage} className="h-2 mb-2" />
-              <p className="text-xs text-neutral-500">Measures impulsive, antisocial traits</p>
+              <p className="text-xs text-neutral-500">Measures behavioral traits</p>
             </CardContent>
           </Card>
         </div>

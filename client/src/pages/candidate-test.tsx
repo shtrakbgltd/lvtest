@@ -61,7 +61,7 @@ export default function CandidateTest() {
     onSuccess: () => {
       toast({
         title: "Test completed",
-        description: "Thank you for completing the LSRP assessment.",
+        description: "Thank you for completing the self-assessment.",
       });
     },
   });
@@ -162,7 +162,7 @@ export default function CandidateTest() {
               </div>
               <h1 className="text-2xl font-bold text-gray-900 mb-2">Test Completed</h1>
               <p className="text-neutral-500">
-                Thank you for completing the LSRP assessment. Your responses have been recorded.
+                Thank you for completing the self-assessment. Your responses have been recorded.
               </p>
             </div>
           </CardContent>
@@ -197,8 +197,8 @@ export default function CandidateTest() {
         <div className="max-w-4xl mx-auto px-6 py-4">
           <div className="flex justify-between items-center">
             <div>
-              <h1 className="text-xl font-semibold text-gray-900">LSRP Assessment</h1>
-              <p className="text-sm text-neutral-500">Levenson's Self-Report Psychopathy Scale</p>
+              <h1 className="text-xl font-semibold text-gray-900">Self-Assessment Test</h1>
+              <p className="text-sm text-neutral-500">Personal Assessment Questionnaire</p>
             </div>
             
             <Timer
