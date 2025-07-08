@@ -461,8 +461,7 @@ export default function AdminDashboard() {
                               className="text-red-500 hover:text-red-700 p-0"
                               disabled={deleteCandidateMutation.isPending}
                             >
-                              <Trash2 size={16} className="mr-1" />
-                              Delete
+                              <Trash2 size={16} />
                             </Button>
                           </div>
                         </TableCell>
