@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Users, CheckCircle, Clock, XCircle, UserPlus, List, Filter, Download, LogOut, UserCircle, Layers, Copy } from "lucide-react";
+import { Users, CheckCircle, Clock, XCircle, UserPlus, List, Filter, Download, LogOut, UserCircle, Layers, Copy, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -105,6 +105,35 @@ export default function AdminDashboard() {
     },
   });
 
+  const deleteCandidateMutation = useMutation({
+    mutationFn: async (candidateId: number) => {
+      const response = await fetch(`/api/admin/candidates/${candidateId}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("adminToken")}`,
+        },
+      });
+      if (!response.ok) throw new Error("Failed to delete candidate");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/candidates"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      
+      toast({
+        title: "Candidate deleted",
+        description: "Candidate and all test results have been permanently removed.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Delete failed",
+        description: error.message || "Failed to delete candidate",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleLogout = () => {
     localStorage.removeItem("adminToken");
     localStorage.removeItem("adminUser");
@@ -124,6 +153,12 @@ export default function AdminDashboard() {
         description: "Please copy the link manually",
         variant: "destructive",
       });
+    }
+  };
+
+  const handleDeleteCandidate = (candidateId: number, candidateName: string) => {
+    if (window.confirm(`Are you sure you want to permanently delete ${candidateName} and all their test results? This action cannot be undone.`)) {
+      deleteCandidateMutation.mutate(candidateId);
     }
   };
 
@@ -419,6 +454,16 @@ export default function AdminDashboard() {
                                 Copy Link
                               </Button>
                             )}
+                            <Button
+                              size="sm"
+                              variant="link"
+                              onClick={() => handleDeleteCandidate(candidate.id, `${candidate.firstName} ${candidate.lastName}`)}
+                              className="text-red-500 hover:text-red-700 p-0"
+                              disabled={deleteCandidateMutation.isPending}
+                            >
+                              <Trash2 size={16} className="mr-1" />
+                              Delete
+                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>

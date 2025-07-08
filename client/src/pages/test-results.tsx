@@ -1,15 +1,18 @@
 import { useRoute, useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, FileText, Download, Printer, BarChart3 } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, FileText, Download, Printer, BarChart3, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { useToast } from "@/hooks/use-toast";
 
 export default function TestResults() {
   const [, params] = useRoute("/admin/results/:candidateId");
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const { data: results, isLoading } = useQuery({
     queryKey: ["/api/admin/candidates", params?.candidateId, "results"],
@@ -24,6 +27,42 @@ export default function TestResults() {
     },
     enabled: !!params?.candidateId,
   });
+
+  const deleteCandidateMutation = useMutation({
+    mutationFn: async (candidateId: number) => {
+      const response = await fetch(`/api/admin/candidates/${candidateId}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("adminToken")}`,
+        },
+      });
+      if (!response.ok) throw new Error("Failed to delete candidate");
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Candidate deleted",
+        description: "Candidate and all test results have been permanently removed.",
+      });
+      setLocation("/admin/dashboard");
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Delete failed",
+        description: error.message || "Failed to delete candidate",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleDeleteCandidate = () => {
+    if (!results) return;
+    
+    const candidateName = `${results.candidate.firstName} ${results.candidate.lastName}`;
+    if (window.confirm(`Are you sure you want to permanently delete ${candidateName} and all their test results? This action cannot be undone.`)) {
+      deleteCandidateMutation.mutate(results.candidate.id);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -79,13 +118,23 @@ export default function TestResults() {
           <h1 className="text-3xl font-bold text-gray-900">Test Results</h1>
           <p className="text-neutral-500 mt-1">Detailed analysis and scoring</p>
         </div>
-        <Button
-          onClick={() => setLocation("/admin/dashboard")}
-          className="bg-brand-blue hover:bg-blue-700"
-        >
-          <ArrowLeft className="mr-2" size={16} />
-          Back to Dashboard
-        </Button>
+        <div className="flex space-x-3">
+          <Button
+            onClick={handleDeleteCandidate}
+            variant="destructive"
+            disabled={deleteCandidateMutation.isPending}
+          >
+            <Trash2 className="mr-2" size={16} />
+            {deleteCandidateMutation.isPending ? "Deleting..." : "Delete Candidate"}
+          </Button>
+          <Button
+            onClick={() => setLocation("/admin/dashboard")}
+            className="bg-brand-blue hover:bg-blue-700"
+          >
+            <ArrowLeft className="mr-2" size={16} />
+            Back to Dashboard
+          </Button>
+        </div>
       </div>
 
       {/* Candidate Info */}

@@ -1,6 +1,6 @@
 import { users, candidates, testSessions, type User, type InsertUser, type Candidate, type InsertCandidate, type TestSession, type InsertTestSession, type UpdateTestSession } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, count } from "drizzle-orm";
+import { eq, desc, count, sql } from "drizzle-orm";
 
 export interface IStorage {
   // User operations
@@ -19,6 +19,9 @@ export interface IStorage {
   getTestSessionByCandidate(candidateId: number): Promise<TestSession | undefined>;
   updateTestSession(sessionId: number, updateData: Partial<UpdateTestSession>): Promise<TestSession>;
   getTestResults(candidateId: number): Promise<any>;
+  
+  // Delete operations
+  deleteCandidate(candidateId: number): Promise<void>;
   
   // Dashboard stats
   getDashboardStats(): Promise<any>;
@@ -128,6 +131,18 @@ export class DatabaseStorage implements IStorage {
       candidate,
       testSession
     };
+  }
+
+  async deleteCandidate(candidateId: number): Promise<void> {
+    // First delete any associated test sessions
+    await db
+      .delete(testSessions)
+      .where(eq(testSessions.candidateId, candidateId));
+    
+    // Then delete the candidate
+    await db
+      .delete(candidates)
+      .where(eq(candidates.id, candidateId));
   }
 
   async getDashboardStats(): Promise<any> {

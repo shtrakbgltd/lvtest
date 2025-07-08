@@ -117,6 +117,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Delete a candidate and their test results
+  app.delete("/api/admin/candidates/:id", verifyAdmin, async (req, res) => {
+    try {
+      const candidateId = parseInt(req.params.id);
+      
+      // Check if candidate exists
+      const results = await storage.getTestResults(candidateId);
+      if (!results) {
+        return res.status(404).json({ message: "Candidate not found" });
+      }
+      
+      await storage.deleteCandidate(candidateId);
+      res.json({ message: "Candidate and test results deleted successfully" });
+    } catch (error) {
+      console.error("Delete candidate error:", error);
+      res.status(500).json({ message: "Failed to delete candidate" });
+    }
+  });
+
   // Start test session (candidate endpoint)
   app.get("/api/test/:token/start", async (req, res) => {
     try {
