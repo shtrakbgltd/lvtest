@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { insertCandidateSchema } from "@shared/schema";
@@ -23,6 +24,8 @@ export default function AdminDashboard() {
   const queryClient = useQueryClient();
   const [generatedLink, setGeneratedLink] = useState<string>("");
   const [showGeneratedLink, setShowGeneratedLink] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<string>("all");
 
   // Check auth on mount
   useEffect(() => {
@@ -68,6 +71,12 @@ export default function AdminDashboard() {
       return response.json();
     },
   });
+
+  // Filter candidates based on status
+  const filteredCandidates = candidates?.filter((candidate: any) => {
+    if (statusFilter === "all") return true;
+    return candidate.status === statusFilter;
+  }) || [];
 
   const addCandidateMutation = useMutation({
     mutationFn: async (data: CandidateForm) => {
@@ -361,13 +370,48 @@ export default function AdminDashboard() {
                   Recent Candidates
                 </CardTitle>
                 <div className="flex space-x-2">
-                  <Button variant="ghost" size="sm">
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    onClick={() => setShowFilters(!showFilters)}
+                    data-testid="button-filter"
+                  >
                     <Filter className="mr-1" size={16} />
                     Filter
                   </Button>
                 </div>
               </div>
             </CardHeader>
+            {showFilters && (
+              <div className="px-6 pb-4 border-b border-neutral-200">
+                <div className="flex space-x-4 items-center">
+                  <Label htmlFor="status-filter" className="text-sm font-medium">
+                    Status:
+                  </Label>
+                  <Select value={statusFilter} onValueChange={setStatusFilter}>
+                    <SelectTrigger className="w-48">
+                      <SelectValue placeholder="Select status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Statuses</SelectItem>
+                      <SelectItem value="pending">Pending</SelectItem>
+                      <SelectItem value="in_progress">In Progress</SelectItem>
+                      <SelectItem value="completed">Completed</SelectItem>
+                      <SelectItem value="expired">Expired</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {statusFilter !== "all" && (
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={() => setStatusFilter("all")}
+                    >
+                      Clear
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
             <CardContent className="p-0">
               <div className="overflow-x-auto">
                 <Table>
@@ -381,7 +425,7 @@ export default function AdminDashboard() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {candidates?.map((candidate: any) => (
+                    {filteredCandidates?.map((candidate: any) => (
                       <TableRow key={candidate.id} className="hover:bg-neutral-50">
                         <TableCell>
                           <div className="flex items-center">
