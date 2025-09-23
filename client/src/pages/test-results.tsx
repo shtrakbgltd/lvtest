@@ -9,6 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
+import { lsrpQuestions } from "@/lib/lsrp-questions";
 
 export default function TestResults() {
   const [, params] = useRoute("/admin/results/:candidateId");
@@ -71,6 +72,12 @@ export default function TestResults() {
 
     const { candidate, testSession } = results;
     const candidateName = `${candidate.firstName} ${candidate.lastName}`;
+    
+    // Create question lookup map
+    const questionLookup = lsrpQuestions.reduce((acc, q) => {
+      acc[q.id] = q.text;
+      return acc;
+    }, {} as Record<string, string>);
     
     // Create PDF
     const pdf = new jsPDF({
@@ -135,21 +142,14 @@ export default function TestResults() {
     pdf.text(`Average Response Time: ${avgResponseTime} seconds`, 20, 155);
     pdf.text(`Total Questions: 26`, 20, 162);
 
-    // Question Responses Table
+    // Question Responses with Full Text
     pdf.setFont("helvetica", "bold");
-    pdf.text('Question Responses', 20, 180);
+    pdf.text('Detailed Question Responses', 20, 180);
 
     pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(8);
+    pdf.setFontSize(9);
     
-    // Table headers
-    pdf.text('Question', 20, 190);
-    pdf.text('Response', 60, 190);
-    pdf.text('Score', 120, 190);
-    pdf.text('Time (s)', 160, 190);
-    
-    // Table content
-    let yPos = 198;
+    let yPos = 190;
     const responses = testSession.responses as Record<string, number>;
     const responseLabels: Record<number, string> = {
       1: "Disagree strongly",
@@ -158,18 +158,29 @@ export default function TestResults() {
       4: "Agree strongly",
     };
 
-    Object.entries(responses).forEach(([questionId, response]) => {
+    Object.entries(responses).forEach(([questionId, response], index) => {
       const latency = latencies[questionId];
+      const questionText = questionLookup[questionId] || "Question not found";
       
-      pdf.text(questionId, 20, yPos);
-      pdf.text(responseLabels[response] || `Response ${response}`, 60, yPos);
-      pdf.text(response.toString(), 120, yPos);
-      pdf.text(latency ? (latency / 1000).toFixed(1) : "N/A", 160, yPos);
+      // Question number and ID
+      pdf.setFont("helvetica", "bold");
+      pdf.text(`Q${index + 1} (${questionId}):`, 20, yPos);
+      yPos += 5;
       
-      yPos += 6;
+      // Question text (wrapped to fit page width)
+      pdf.setFont("helvetica", "normal");
+      const questionLines = pdf.splitTextToSize(questionText, 170);
+      pdf.text(questionLines, 20, yPos);
+      yPos += questionLines.length * 4;
+      
+      // Response details
+      pdf.text(`Response: ${responseLabels[response] || `Response ${response}`} (Score: ${response})`, 20, yPos);
+      yPos += 4;
+      pdf.text(`Response Time: ${latency ? (latency / 1000).toFixed(1) : "N/A"} seconds`, 20, yPos);
+      yPos += 8; // Extra space between questions
       
       // Add new page if needed
-      if (yPos > 270) {
+      if (yPos > 260) {
         pdf.addPage();
         yPos = 25;
       }
