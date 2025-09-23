@@ -446,10 +446,6 @@ export default function TestResults() {
                     Export PDF
                   </Button>
                   <Button variant="outline">
-                    <Download className="mr-2" size={16} />
-                    Export CSV
-                  </Button>
-                  <Button variant="outline">
                     <Printer className="mr-2" size={16} />
                     Print
                   </Button>
