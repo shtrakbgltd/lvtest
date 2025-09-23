@@ -7,6 +7,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
+import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
 
 export default function TestResults() {
   const [, params] = useRoute("/admin/results/:candidateId");
@@ -62,6 +64,134 @@ export default function TestResults() {
     if (window.confirm(`Are you sure you want to permanently delete ${candidateName} and all their test results? This action cannot be undone.`)) {
       deleteCandidateMutation.mutate(results.candidate.id);
     }
+  };
+
+  const exportToPDF = async () => {
+    if (!results) return;
+
+    const { candidate, testSession } = results;
+    const candidateName = `${candidate.firstName} ${candidate.lastName}`;
+    
+    // Create PDF
+    const pdf = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4'
+    });
+
+    // Set up document properties
+    pdf.setProperties({
+      title: `Test Results - ${candidateName}`,
+      subject: 'Assessment Test Results',
+      author: 'Advanced Nutrients',
+      creator: 'Advanced Nutrients Testing Platform'
+    });
+
+    // Header
+    pdf.setFontSize(20);
+    pdf.setFont("helvetica", "bold");
+    pdf.text('Advanced Nutrients', 20, 25);
+    
+    pdf.setFontSize(16);
+    pdf.text('Assessment Test Results', 20, 35);
+    
+    // Candidate Information
+    pdf.setFontSize(12);
+    pdf.setFont("helvetica", "bold");
+    pdf.text('Candidate Information', 20, 50);
+    
+    pdf.setFont("helvetica", "normal");
+    pdf.text(`Name: ${candidateName}`, 20, 60);
+    pdf.text(`Email: ${candidate.email}`, 20, 67);
+    pdf.text(`Completion Date: ${new Date(testSession.completedAt).toLocaleDateString()}`, 20, 74);
+    pdf.text(`Completion Time: ${new Date(testSession.completedAt).toLocaleTimeString()}`, 20, 81);
+    pdf.text(`Test Duration: ${formatDuration(testSession.startedAt, testSession.completedAt)}`, 20, 88);
+
+    // Score Summary
+    pdf.setFont("helvetica", "bold");
+    pdf.text('Score Summary', 20, 105);
+    
+    pdf.setFont("helvetica", "normal");
+    const totalMaxScore = 104;
+    const primaryMaxScore = 64;
+    const secondaryMaxScore = 40;
+    
+    pdf.text(`Overall Score: ${testSession.totalScore} / ${totalMaxScore} (${((testSession.totalScore / totalMaxScore) * 100).toFixed(1)}%)`, 20, 115);
+    pdf.text(`Primary Scale (PS): ${testSession.primaryPsychopathyScore} / ${primaryMaxScore} (${((testSession.primaryPsychopathyScore / primaryMaxScore) * 100).toFixed(1)}%)`, 20, 122);
+    pdf.text(`Secondary Scale (SS): ${testSession.secondaryPsychopathyScore} / ${secondaryMaxScore} (${((testSession.secondaryPsychopathyScore / secondaryMaxScore) * 100).toFixed(1)}%)`, 20, 129);
+
+    // Response Analysis
+    pdf.setFont("helvetica", "bold");
+    pdf.text('Response Analysis', 20, 145);
+    
+    pdf.setFont("helvetica", "normal");
+    
+    // Average response time calculation
+    const latencies = testSession.latencies as Record<string, number>;
+    const avgResponseTime = Object.values(latencies).length > 0 
+      ? (Object.values(latencies).reduce((sum, time) => sum + time, 0) / Object.values(latencies).length / 1000).toFixed(1)
+      : "N/A";
+    
+    pdf.text(`Average Response Time: ${avgResponseTime} seconds`, 20, 155);
+    pdf.text(`Total Questions: 26`, 20, 162);
+
+    // Question Responses Table
+    pdf.setFont("helvetica", "bold");
+    pdf.text('Question Responses', 20, 180);
+
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(8);
+    
+    // Table headers
+    pdf.text('Question', 20, 190);
+    pdf.text('Response', 60, 190);
+    pdf.text('Score', 120, 190);
+    pdf.text('Time (s)', 160, 190);
+    
+    // Table content
+    let yPos = 198;
+    const responses = testSession.responses as Record<string, number>;
+    const responseLabels: Record<number, string> = {
+      1: "Disagree strongly",
+      2: "Disagree somewhat", 
+      3: "Agree somewhat",
+      4: "Agree strongly",
+    };
+
+    Object.entries(responses).forEach(([questionId, response]) => {
+      const latency = latencies[questionId];
+      
+      pdf.text(questionId, 20, yPos);
+      pdf.text(responseLabels[response] || `Response ${response}`, 60, yPos);
+      pdf.text(response.toString(), 120, yPos);
+      pdf.text(latency ? (latency / 1000).toFixed(1) : "N/A", 160, yPos);
+      
+      yPos += 6;
+      
+      // Add new page if needed
+      if (yPos > 270) {
+        pdf.addPage();
+        yPos = 25;
+      }
+    });
+
+    // Footer
+    const pageCount = pdf.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      pdf.setPage(i);
+      pdf.setFontSize(8);
+      pdf.setFont("helvetica", "normal");
+      pdf.text(`Generated on ${new Date().toLocaleDateString()} at ${new Date().toLocaleTimeString()}`, 20, 285);
+      pdf.text(`Page ${i} of ${pageCount}`, 190 - pdf.getTextWidth(`Page ${i} of ${pageCount}`), 285);
+    }
+
+    // Save the PDF
+    pdf.save(`Test_Results_${candidateName.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`);
+    
+    toast({
+      title: "PDF exported successfully",
+      description: `Test results for ${candidateName} have been downloaded.`,
+    });
   };
 
   if (isLoading) {
@@ -307,7 +437,11 @@ export default function TestResults() {
               {/* Export Options */}
               <div className="mt-8 pt-6 border-t border-neutral-200">
                 <div className="flex space-x-4">
-                  <Button variant="outline">
+                  <Button 
+                    variant="outline"
+                    onClick={exportToPDF}
+                    data-testid="button-export-pdf"
+                  >
                     <FileText className="mr-2" size={16} />
                     Export PDF
                   </Button>

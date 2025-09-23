@@ -28,6 +28,14 @@ A comprehensive web-based testing platform with two main interfaces: an admin in
 - Test sessions table for storing responses and results
 
 ## Recent Changes
+- **2025-09-23**: Implemented PDF export functionality
+  - Added jsPDF and html2canvas libraries for PDF generation
+  - Created comprehensive PDF export feature for test results
+  - PDF includes Advanced Nutrients branding, candidate info, scores, and detailed response analysis
+  - Professional formatting with multi-page support and proper headers/footers
+  - Automatic file naming: Test_Results_[CandidateName]_[Date].pdf
+  - Toast notifications for successful export confirmation
+
 - **2025-01-08**: Added candidate deletion functionality
   - Added DELETE endpoint `/api/admin/candidates/:id` 
   - Implemented cascade deletion of test sessions
