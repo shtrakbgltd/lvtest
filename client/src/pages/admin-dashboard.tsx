@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Users, CheckCircle, Clock, XCircle, UserPlus, List, Filter, Download, LogOut, UserCircle, Layers, Copy, Trash2 } from "lucide-react";
+import { Users, CheckCircle, Clock, XCircle, UserPlus, List, Filter, LogOut, UserCircle, Layers, Copy, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -364,10 +364,6 @@ export default function AdminDashboard() {
                   <Button variant="ghost" size="sm">
                     <Filter className="mr-1" size={16} />
                     Filter
-                  </Button>
-                  <Button variant="ghost" size="sm">
-                    <Download className="mr-1" size={16} />
-                    Export
                   </Button>
                 </div>
               </div>
