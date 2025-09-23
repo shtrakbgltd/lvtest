@@ -1,6 +1,6 @@
 import { useRoute, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, FileText, Download, Printer, BarChart3, Trash2 } from "lucide-react";
+import { ArrowLeft, FileText, BarChart3, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -444,10 +444,6 @@ export default function TestResults() {
                   >
                     <FileText className="mr-2" size={16} />
                     Export PDF
-                  </Button>
-                  <Button variant="outline">
-                    <Printer className="mr-2" size={16} />
-                    Print
                   </Button>
                 </div>
               </div>
