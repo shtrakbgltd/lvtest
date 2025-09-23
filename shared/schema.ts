@@ -42,6 +42,10 @@ export const insertCandidateSchema = createInsertSchema(candidates).pick({
   firstName: true,
   lastName: true,
   email: true,
+}).extend({
+  firstName: z.string().min(1, "First name is required").trim(),
+  lastName: z.string().min(1, "Last name is required").trim(),
+  email: z.string().min(1, "Email address is required").email("Please enter a valid email address").trim(),
 });
 
 export const insertTestSessionSchema = createInsertSchema(testSessions).pick({
