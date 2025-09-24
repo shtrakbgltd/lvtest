@@ -140,20 +140,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/test/:token/start", async (req, res) => {
     try {
       const { token } = req.params;
+      console.log(`[DEBUG] API /api/test/${token}/start - Starting test session lookup`);
       
       const candidate = await storage.getCandidateByToken(token);
+      console.log(`[DEBUG] API /api/test/${token}/start - Candidate lookup result:`, candidate ? `Found candidate ${candidate.firstName} ${candidate.lastName} (ID: ${candidate.id})` : 'No candidate found');
       if (!candidate) {
+        console.log(`[DEBUG] API /api/test/${token}/start - Returning 404: Invalid test link`);
         return res.status(404).json({ message: "Invalid test link" });
       }
       
       // Check if token is expired
+      console.log(`[DEBUG] API /api/test/${token}/start - Checking expiration: expires at ${candidate.expiresAt}, now is ${new Date()}`);
       if (new Date() > candidate.expiresAt) {
+        console.log(`[DEBUG] API /api/test/${token}/start - Token expired, updating status`);
         await storage.updateCandidateStatus(candidate.id, 'expired');
         return res.status(410).json({ message: "Test link has expired" });
       }
       
       // Check if test is already completed
+      console.log(`[DEBUG] API /api/test/${token}/start - Current candidate status: ${candidate.status}`);
       if (candidate.status === 'completed') {
+        console.log(`[DEBUG] API /api/test/${token}/start - Test already completed`);
         return res.status(410).json({ message: "Test has already been completed" });
       }
       
@@ -173,6 +180,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.updateCandidateStatus(candidate.id, 'in_progress');
       }
       
+      console.log(`[DEBUG] API /api/test/${token}/start - Returning successful response with session ID: ${testSession.id}`);
       res.json({
         candidate: {
           firstName: candidate.firstName,
@@ -181,6 +189,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         session: testSession
       });
     } catch (error) {
+      console.log(`[DEBUG] API /api/test/${token}/start - Error occurred:`, error);
       console.error("Start test error:", error);
       res.status(500).json({ message: "Failed to start test" });
     }

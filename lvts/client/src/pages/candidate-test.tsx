@@ -22,15 +22,20 @@ export default function CandidateTest() {
   const [testStarted, setTestStarted] = useState(false);
 
   // Start test session
-  const { data: testSession, isLoading } = useQuery({
+  const { data: testSession, isLoading, error: queryError } = useQuery({
     queryKey: ["/api/test", params?.token, "start"],
     queryFn: async () => {
+      console.log(`[DEBUG] Frontend making API call to: /api/test/${params?.token}/start`);
       const response = await fetch(`/api/test/${params?.token}/start`);
+      console.log(`[DEBUG] Frontend API response status:`, response.status);
       if (!response.ok) {
         const error = await response.json();
+        console.log(`[DEBUG] Frontend API error response:`, error);
         throw new Error(error.message);
       }
-      return response.json();
+      const data = await response.json();
+      console.log(`[DEBUG] Frontend API success response:`, data);
+      return data;
     },
     enabled: !!params?.token,
   });
@@ -172,6 +177,7 @@ export default function CandidateTest() {
   }
 
   if (!testSession) {
+    console.log(`[DEBUG] Frontend no testSession available. Query error:`, queryError);
     return (
       <div className="min-h-screen flex items-center justify-center bg-neutral-50">
         <Card className="w-full max-w-md mx-4">
@@ -181,6 +187,11 @@ export default function CandidateTest() {
             <p className="text-neutral-500">
               This test link is invalid or has expired. Please contact your administrator for a new link.
             </p>
+            {queryError && (
+              <div className="mt-4 p-2 bg-red-50 border border-red-200 rounded text-sm text-red-600">
+                Debug: {queryError.message}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
