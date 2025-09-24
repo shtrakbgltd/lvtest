@@ -10,6 +10,11 @@ app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
   let capturedJsonResponse: Record<string, any> | undefined = undefined;
+  
+  // Debug log for test routes
+  if (req.path.includes('/lvts/test/')) {
+    console.log(`[DEBUG] Test route request detected - Method: ${req.method}, Path: ${req.path}, Original URL: ${req.originalUrl}`);
+  }
 
   const originalResJson = res.json;
   res.json = function (bodyJson, ...args) {

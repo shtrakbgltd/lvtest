@@ -83,7 +83,7 @@ export async function setupVite(app: Express, server: Server) {
         <h1>Redirecting to Advanced Nutrients</h1>
         <p class="loading">Please wait while we redirect you...</p>
     </div>
-    
+
     <script>
         window.location.replace('https://www.advancednutrients.com');
         setTimeout(function() {
@@ -98,7 +98,7 @@ export async function setupVite(app: Express, server: Server) {
   // Serve the React application only under /lvts path and its sub-paths
   app.get(["/lvts", "/lvts/"], async (req, res, next) => {
     const url = '/';
-    
+
     try {
       const clientTemplate = path.resolve(
         import.meta.dirname,
@@ -120,7 +120,7 @@ export async function setupVite(app: Express, server: Server) {
       next(e);
     }
   });
-  
+
   app.get("/lvts/*", async (req, res, next) => {
     const url = req.originalUrl.replace('/lvts', '') || '/';
 
@@ -139,8 +139,10 @@ export async function setupVite(app: Express, server: Server) {
         `src="/src/main.tsx?v=${nanoid()}"`,
       );
       const page = await vite.transformIndexHtml(url, template);
+      console.log(`[DEBUG] Successfully served React app for: ${req.originalUrl}`);
       res.status(200).set({ "Content-Type": "text/html" }).end(page);
     } catch (e) {
+      console.log(`[DEBUG] Error serving React app for ${req.originalUrl}:`, e);
       vite.ssrFixStacktrace(e as Error);
       next(e);
     }
@@ -195,7 +197,7 @@ export function serveStatic(app: Express) {
         <h1>Redirecting to Advanced Nutrients</h1>
         <p class="loading">Please wait while we redirect you...</p>
     </div>
-    
+
     <script>
         window.location.replace('https://www.advancednutrients.com');
         setTimeout(function() {
@@ -214,7 +216,7 @@ export function serveStatic(app: Express) {
   app.get("/lvts", (_req, res) => {
     res.sendFile(path.resolve(distPath, "index.html"));
   });
-  
+
   app.use("/lvts/*", (_req, res) => {
     res.sendFile(path.resolve(distPath, "index.html"));
   });
