@@ -23,7 +23,7 @@ export async function setupVite(app: Express, server: Server) {
   const serverOptions = {
     middlewareMode: true,
     hmr: { server },
-    allowedHosts: true,
+    host: "0.0.0.0",
   };
 
   const vite = await createViteServer({
@@ -92,8 +92,33 @@ export async function setupVite(app: Express, server: Server) {
     res.status(200).set({ "Content-Type": "text/html" }).end(redirectHtml);
   });
 
-  // Serve the React application only under /lvts path
-  app.use("/lvts*", async (req, res, next) => {
+  // Serve the React application only under /lvts path and its sub-paths
+  app.get("/lvts", async (req, res, next) => {
+    const url = '/';
+    
+    try {
+      const clientTemplate = path.resolve(
+        import.meta.dirname,
+        "..",
+        "client",
+        "index.html",
+      );
+
+      // always reload the index.html file from disk incase it changes
+      let template = await fs.promises.readFile(clientTemplate, "utf-8");
+      template = template.replace(
+        `src="/src/main.tsx"`,
+        `src="/src/main.tsx?v=${nanoid()}"`,
+      );
+      const page = await vite.transformIndexHtml(url, template);
+      res.status(200).set({ "Content-Type": "text/html" }).end(page);
+    } catch (e) {
+      vite.ssrFixStacktrace(e as Error);
+      next(e);
+    }
+  });
+  
+  app.use("/lvts/*", async (req, res, next) => {
     const url = req.originalUrl.replace('/lvts', '') || '/';
 
     try {
@@ -183,7 +208,11 @@ export function serveStatic(app: Express) {
   app.use("/lvts", express.static(distPath));
 
   // Serve the React app only under /lvts path
-  app.use("/lvts*", (_req, res) => {
+  app.get("/lvts", (_req, res) => {
+    res.sendFile(path.resolve(distPath, "index.html"));
+  });
+  
+  app.use("/lvts/*", (_req, res) => {
     res.sendFile(path.resolve(distPath, "index.html"));
   });
 }
