@@ -13,6 +13,10 @@ import { lsrpQuestions, surveyPages } from "@/lib/lsrp-questions";
 
 export default function CandidateTest() {
   const [, params] = useRoute("/test/:token");
+  console.log(`[DEBUG] Frontend useRoute params:`, params);
+  console.log(`[DEBUG] Frontend extracted token:`, params?.token);
+  console.log(`[DEBUG] Frontend current window location:`, window.location.href);
+  
   const { toast } = useToast();
   const [currentPage, setCurrentPage] = useState(0);
   const [responses, setResponses] = useState<Record<string, number>>({});
@@ -38,6 +42,14 @@ export default function CandidateTest() {
       return data;
     },
     enabled: !!params?.token,
+  });
+
+  console.log(`[DEBUG] Frontend useQuery state:`, {
+    isLoading,
+    queryError: queryError?.message,
+    testSession,
+    enabled: !!params?.token,
+    token: params?.token
   });
 
   // Update session mutation
