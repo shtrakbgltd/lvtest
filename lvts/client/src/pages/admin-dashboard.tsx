@@ -146,7 +146,7 @@ export default function AdminDashboard() {
   const handleLogout = () => {
     localStorage.removeItem("adminToken");
     localStorage.removeItem("adminUser");
-    setLocation("/admin");
+    setLocation("/lvts/admin");
   };
 
   const copyLink = async () => {
@@ -450,7 +450,7 @@ export default function AdminDashboard() {
                               <Button
                                 size="sm"
                                 variant="link"
-                                onClick={() => setLocation(`/admin/results/${candidate.id}`)}
+                                onClick={() => setLocation(`/lvts/admin/results/${candidate.id}`)}
                                 className="text-brand-blue hover:text-blue-700 p-0"
                               >
                                 View Results
@@ -460,7 +460,7 @@ export default function AdminDashboard() {
                                 size="sm"
                                 variant="link"
                                 onClick={() => {
-                                  const testLink = `${window.location.protocol}//${window.location.host}/test/${candidate.testToken}`;
+                                  const testLink = `${window.location.protocol}//${window.location.host}/lvts/test/${candidate.testToken}`;
                                   setGeneratedLink(testLink);
                                   setShowGeneratedLink(true);
                                 }}
@@ -475,7 +475,7 @@ export default function AdminDashboard() {
                                 variant="link"
                                 onClick={async () => {
                                   try {
-                                    const testLink = `${window.location.protocol}//${window.location.host}/test/${candidate.testToken}`;
+                                    const testLink = `${window.location.protocol}//${window.location.host}/lvts/test/${candidate.testToken}`;
                                     await navigator.clipboard.writeText(testLink);
                                     toast({
                                       title: "Link copied!",

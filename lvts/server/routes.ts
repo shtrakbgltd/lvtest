@@ -81,7 +81,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json({ 
         candidate,
-        testLink: `${req.protocol}://${req.get('host')}/test/${testToken}`
+        testLink: `${req.protocol}://${req.get('host')}/lvts/test/${testToken}`
       });
     } catch (error) {
       console.error("Create candidate error:", error);
