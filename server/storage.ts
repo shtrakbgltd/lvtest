@@ -10,6 +10,7 @@ export interface IStorage {
   
   // Candidate operations
   createCandidate(insertCandidate: InsertCandidate & { testToken: string; expiresAt: Date }): Promise<Candidate>;
+  getCandidateById(candidateId: number): Promise<Candidate | undefined>;
   getCandidateByToken(token: string): Promise<Candidate | undefined>;
   getCandidatesWithTestResults(): Promise<any[]>;
   updateCandidateStatus(candidateId: number, status: string): Promise<void>;
@@ -52,6 +53,14 @@ export class DatabaseStorage implements IStorage {
       .values(insertCandidate)
       .returning();
     return candidate;
+  }
+
+  async getCandidateById(candidateId: number): Promise<Candidate | undefined> {
+    const [candidate] = await db
+      .select()
+      .from(candidates)
+      .where(eq(candidates.id, candidateId));
+    return candidate || undefined;
   }
 
   async getCandidateByToken(token: string): Promise<Candidate | undefined> {

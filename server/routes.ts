@@ -123,8 +123,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const candidateId = parseInt(req.params.id);
       
       // Check if candidate exists
-      const results = await storage.getTestResults(candidateId);
-      if (!results) {
+      const candidate = await storage.getCandidateById(candidateId);
+      if (!candidate) {
         return res.status(404).json({ message: "Candidate not found" });
       }
       
