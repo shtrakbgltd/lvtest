@@ -40,7 +40,7 @@ app.use((req, res, next) => {
 
 (async () => {
   const server = await registerRoutes(app);
-  
+
   // Register LVTS routes
   await registerLVTSRoutes(app);
 
