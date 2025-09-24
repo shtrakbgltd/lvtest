@@ -12,11 +12,12 @@ import NotFound from "@/pages/not-found";
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={AdminLogin} />
-      <Route path="/admin" component={AdminLogin} />
-      <Route path="/admin/dashboard" component={AdminDashboard} />
-      <Route path="/admin/results/:candidateId" component={TestResults} />
-      <Route path="/test/:token" component={CandidateTest} />
+      <Route path="/lvts" component={AdminLogin} />
+      <Route path="/lvts/" component={AdminLogin} />
+      <Route path="/lvts/admin" component={AdminLogin} />
+      <Route path="/lvts/admin/dashboard" component={AdminDashboard} />
+      <Route path="/lvts/admin/results/:candidateId" component={TestResults} />
+      <Route path="/lvts/test/:token" component={CandidateTest} />
       <Route component={NotFound} />
     </Switch>
   );
