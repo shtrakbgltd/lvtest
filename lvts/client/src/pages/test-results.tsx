@@ -47,7 +47,7 @@ export default function TestResults() {
         title: "Candidate deleted",
         description: "Candidate and all test results have been permanently removed.",
       });
-      setLocation("/admin/dashboard");
+      setLocation("/lvts/admin/dashboard");
     },
     onError: (error: any) => {
       toast({
@@ -269,7 +269,7 @@ export default function TestResults() {
             {deleteCandidateMutation.isPending ? "Deleting..." : "Delete Candidate"}
           </Button>
           <Button
-            onClick={() => setLocation("/admin/dashboard")}
+            onClick={() => setLocation("/lvts/admin/dashboard")}
             className="bg-brand-blue hover:bg-blue-700"
           >
             <ArrowLeft className="mr-2" size={16} />
