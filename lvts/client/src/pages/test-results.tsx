@@ -12,7 +12,7 @@ import html2canvas from "html2canvas";
 import { lsrpQuestions } from "@/lib/lsrp-questions";
 
 export default function TestResults() {
-  const [, params] = useRoute("/admin/results/:candidateId");
+  const [, params] = useRoute("/lvts/admin/results/:candidateId");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
