@@ -107,7 +107,7 @@ app.use((req, res, next) => {
     }
 
     // Serve the React app's index.html for all /lvts routes
-    res.sendFile(path.join(__dirname, "../dist/index.html"));
+    res.sendFile(path.resolve(import.meta.dirname, "../client/index.html"));
   });
 
   // importantly only setup vite in development and after
