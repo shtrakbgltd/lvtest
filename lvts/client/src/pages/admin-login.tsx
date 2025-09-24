@@ -49,7 +49,7 @@ export default function AdminLogin() {
         title: "Login successful",
         description: "Welcome back to the admin dashboard",
       });
-      setLocation("/admin/dashboard");
+      setLocation("/lvts/admin/dashboard");
     },
     onError: (error: any) => {
       toast({
