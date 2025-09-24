@@ -96,7 +96,7 @@ export async function setupVite(app: Express, server: Server) {
   });
 
   // Serve the React application only under /lvts path and its sub-paths
-  app.get("/lvts", async (req, res, next) => {
+  app.get(["/lvts", "/lvts/"], async (req, res, next) => {
     const url = '/';
     
     try {
