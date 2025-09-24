@@ -41,8 +41,60 @@ export async function setupVite(app: Express, server: Server) {
   });
 
   app.use(vite.middlewares);
-  app.use("*", async (req, res, next) => {
-    const url = req.originalUrl;
+  // Serve root redirect page
+  app.get("/", (req, res) => {
+    const redirectHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Redirecting...</title>
+    <meta http-equiv="refresh" content="0;url=https://www.advancednutrients.com">
+    <link rel="canonical" href="https://www.advancednutrients.com">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f5f5f5;
+        }
+        .redirect-message {
+            text-align: center;
+            padding: 2rem;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .loading {
+            margin-top: 1rem;
+            font-style: italic;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="redirect-message">
+        <h1>Redirecting to Advanced Nutrients</h1>
+        <p class="loading">Please wait while we redirect you...</p>
+    </div>
+    
+    <script>
+        window.location.replace('https://www.advancednutrients.com');
+        setTimeout(function() {
+            window.location.href = 'https://www.advancednutrients.com';
+        }, 100);
+    </script>
+</body>
+</html>`;
+    res.status(200).set({ "Content-Type": "text/html" }).end(redirectHtml);
+  });
+
+  // Serve the React application only under /lvts path
+  app.use("/lvts*", async (req, res, next) => {
+    const url = req.originalUrl.replace('/lvts', '') || '/';
 
     try {
       const clientTemplate = path.resolve(
@@ -76,10 +128,62 @@ export function serveStatic(app: Express) {
     );
   }
 
-  app.use(express.static(distPath));
+  // Serve root redirect page
+  app.get("/", (req, res) => {
+    const redirectHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Redirecting...</title>
+    <meta http-equiv="refresh" content="0;url=https://www.advancednutrients.com">
+    <link rel="canonical" href="https://www.advancednutrients.com">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f5f5f5;
+        }
+        .redirect-message {
+            text-align: center;
+            padding: 2rem;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .loading {
+            margin-top: 1rem;
+            font-style: italic;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="redirect-message">
+        <h1>Redirecting to Advanced Nutrients</h1>
+        <p class="loading">Please wait while we redirect you...</p>
+    </div>
+    
+    <script>
+        window.location.replace('https://www.advancednutrients.com');
+        setTimeout(function() {
+            window.location.href = 'https://www.advancednutrients.com';
+        }, 100);
+    </script>
+</body>
+</html>`;
+    res.status(200).set({ "Content-Type": "text/html" }).end(redirectHtml);
+  });
 
-  // fall through to index.html if the file doesn't exist
-  app.use("*", (_req, res) => {
+  // Serve static assets under /lvts
+  app.use("/lvts", express.static(distPath));
+
+  // Serve the React app only under /lvts path
+  app.use("/lvts*", (_req, res) => {
     res.sendFile(path.resolve(distPath, "index.html"));
   });
 }
