@@ -121,7 +121,7 @@ export async function setupVite(app: Express, server: Server) {
     }
   });
   
-  app.use("/lvts/*", async (req, res, next) => {
+  app.get("/lvts/*", async (req, res, next) => {
     const url = req.originalUrl.replace('/lvts', '') || '/';
 
     try {
