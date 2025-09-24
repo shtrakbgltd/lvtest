@@ -12,7 +12,7 @@ import { ProgressBar } from "@/components/progress-bar";
 import { lsrpQuestions, surveyPages } from "@/lib/lsrp-questions";
 
 export default function CandidateTest() {
-  const [, params] = useRoute("/test/:token");
+  const [, params] = useRoute("/lvts/test/:token");
   console.log(`[DEBUG] Frontend useRoute params:`, params);
   console.log(`[DEBUG] Frontend extracted token:`, params?.token);
   console.log(`[DEBUG] Frontend current window location:`, window.location.href);
