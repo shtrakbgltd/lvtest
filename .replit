@@ -27,7 +27,7 @@ localPort = 44407
 externalPort = 3000
 
 [workflows]
-runButton = "Project"
+runButton = "Start LVTS Application"
 
 [[workflows.workflow]]
 name = "Project"
@@ -46,3 +46,12 @@ author = "agent"
 task = "shell.exec"
 args = "npm run dev"
 waitForPort = 5000
+
+[[workflows.workflow]]
+name = "Start LVTS Application"
+author = 38613946
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "cd lvts && npm run dev"

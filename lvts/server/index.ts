@@ -1,6 +1,8 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { registerRoutes as registerLVTSRoutes } from "../lvts/server/routes";
+import { setupVite as setupLVTSVite, serveStatic as serveLVTSStatic } from "../lvts/server/vite";
 
 const app = express();
 app.use(express.json());
@@ -38,6 +40,9 @@ app.use((req, res, next) => {
 
 (async () => {
   const server = await registerRoutes(app);
+  
+  // Register LVTS routes
+  await registerLVTSRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
@@ -52,8 +57,10 @@ app.use((req, res, next) => {
   // doesn't interfere with the other routes
   if (app.get("env") === "development") {
     await setupVite(app, server);
+    await setupLVTSVite(app, server);
   } else {
     serveStatic(app);
+    serveLVTSStatic(app);
   }
 
   // ALWAYS serve the app on port 5000
