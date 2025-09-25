@@ -43,7 +43,9 @@ export async function setupVite(app: Express, server: Server) {
     appType: "custom",
   });
 
-  app.use(vite.middlewares);
+  // Add Vite static middleware before any catch-all routes
+  app.use("/lvts", vite.middlewares);
+  
   // Serve root redirect page
   app.get("/", (req, res) => {
     const redirectHtml = `<!DOCTYPE html>
@@ -121,8 +123,46 @@ export async function setupVite(app: Express, server: Server) {
     }
   });
 
-  app.get("/lvts/*", async (req, res, next) => {
+  // Handle specific non-asset routes for React app
+  app.get("/lvts/admin*", async (req, res, next) => {
     const url = req.originalUrl.replace('/lvts', '') || '/';
+
+    try {
+      const clientTemplate = path.resolve(
+        import.meta.dirname,
+        "..",
+        "client",
+        "index.html",
+      );
+
+      // always reload the index.html file from disk incase it changes
+      let template = await fs.promises.readFile(clientTemplate, "utf-8");
+      template = template.replace(
+        `src="/src/main.tsx"`,
+        `src="/src/main.tsx?v=${nanoid()}"`,
+      );
+      const page = await vite.transformIndexHtml(url, template);
+      console.log(`[DEBUG] Successfully served React app for: ${req.originalUrl}`);
+      res.status(200).set({ "Content-Type": "text/html" }).end(page);
+    } catch (e) {
+      console.log(`[DEBUG] Error serving React app for ${req.originalUrl}:`, e);
+      vite.ssrFixStacktrace(e as Error);
+      next(e);
+    }
+  });
+
+  app.get("/lvts/test/*", async (req, res, next) => {
+    // Skip asset requests and development files
+    if (req.originalUrl.includes('/assets/') || 
+        req.originalUrl.includes('/@vite/') ||
+        req.originalUrl.includes('/src/') ||
+        req.originalUrl.includes('/node_modules/') ||
+        req.originalUrl.match(/\.(js|css|ts|tsx|jsx|png|jpg|jpeg|gif|svg|ico|woff|woff2)$/)) {
+      return next();
+    }
+    
+    const url = req.originalUrl.replace('/lvts', '') || '/';
+    console.log(`[DEBUG] Test route request detected - Method: ${req.method}, Path: ${req.path}, Original URL: ${req.originalUrl}`);
 
     try {
       const clientTemplate = path.resolve(
@@ -217,7 +257,16 @@ export function serveStatic(app: Express) {
     res.sendFile(path.resolve(distPath, "index.html"));
   });
 
-  app.use("/lvts/*", (_req, res) => {
+  app.get("/lvts/admin*", (_req, res) => {
+    res.sendFile(path.resolve(distPath, "index.html"));
+  });
+
+  app.get("/lvts/test/*", (req, res, next) => {
+    // Skip asset requests - let them be handled by static middleware
+    if (req.originalUrl.includes('/assets/') || 
+        req.originalUrl.match(/\.(js|css|ts|tsx|jsx|png|jpg|jpeg|gif|svg|ico|woff|woff2)$/)) {
+      return next();
+    }
     res.sendFile(path.resolve(distPath, "index.html"));
   });
 }
