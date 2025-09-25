@@ -215,19 +215,17 @@ export function serveStatic(app: Express) {
     console.log(`[DEBUG] PROD Dist path: ${distPath}`);
     
     // Handle asset requests from nested paths (like /lvts/test/assets/*)
-    let filePath = req.path.replace('/lvts', '');
-    if (filePath.includes('/assets/')) {
+    if (req.path.includes('/assets/')) {
       // Extract just the assets part for any nested route
-      filePath = filePath.substring(filePath.indexOf('/assets'));
-    }
-    
-    const resolvedPath = path.resolve(distPath, filePath);
-    console.log(`[DEBUG] PROD Requested file path: ${resolvedPath}`);
-    console.log(`[DEBUG] PROD File exists:`, fs.existsSync(resolvedPath));
-    
-    // If this is an asset request from a nested path, serve it directly
-    if (req.path.includes('/assets/') && fs.existsSync(resolvedPath)) {
-      return res.sendFile(resolvedPath);
+      const assetPath = req.path.substring(req.path.indexOf('/assets'));
+      const resolvedPath = path.resolve(distPath, assetPath.substring(1)); // Remove leading slash
+      console.log(`[DEBUG] PROD Asset path extracted: ${assetPath}`);
+      console.log(`[DEBUG] PROD Resolved asset path: ${resolvedPath}`);
+      console.log(`[DEBUG] PROD Asset file exists:`, fs.existsSync(resolvedPath));
+      
+      if (fs.existsSync(resolvedPath)) {
+        return res.sendFile(resolvedPath);
+      }
     }
     
     next();
