@@ -213,8 +213,23 @@ export function serveStatic(app: Express) {
   app.use("/lvts", (req, res, next) => {
     console.log(`[DEBUG] PROD Static middleware - serving static file: ${req.path}`);
     console.log(`[DEBUG] PROD Dist path: ${distPath}`);
-    console.log(`[DEBUG] PROD Requested file path: ${path.resolve(distPath, req.path.replace('/lvts', ''))}`);
-    console.log(`[DEBUG] PROD File exists:`, fs.existsSync(path.resolve(distPath, req.path.replace('/lvts', ''))));
+    
+    // Handle asset requests from nested paths (like /lvts/test/assets/*)
+    let filePath = req.path.replace('/lvts', '');
+    if (filePath.includes('/assets/')) {
+      // Extract just the assets part for any nested route
+      filePath = filePath.substring(filePath.indexOf('/assets'));
+    }
+    
+    const resolvedPath = path.resolve(distPath, filePath);
+    console.log(`[DEBUG] PROD Requested file path: ${resolvedPath}`);
+    console.log(`[DEBUG] PROD File exists:`, fs.existsSync(resolvedPath));
+    
+    // If this is an asset request from a nested path, serve it directly
+    if (req.path.includes('/assets/') && fs.existsSync(resolvedPath)) {
+      return res.sendFile(resolvedPath);
+    }
+    
     next();
   }, express.static(distPath));
 
