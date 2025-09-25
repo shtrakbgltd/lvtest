@@ -92,8 +92,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get candidates list
   app.get("/api/admin/candidates", verifyAdmin, async (req, res) => {
     try {
-      const candidates = await storage.getCandidatesWithTestResults();
-      res.json(candidates);
+      const page = parseInt(req.query.page as string) || 1;
+      const pageSize = parseInt(req.query.pageSize as string) || 10;
+      const statusFilter = req.query.status as string;
+      
+      const result = await storage.getCandidatesWithTestResultsPaginated(page, pageSize, statusFilter);
+      
+      res.json({
+        candidates: result.candidates,
+        pagination: {
+          page,
+          pageSize,
+          total: result.total,
+          totalPages: Math.ceil(result.total / pageSize)
+        }
+      });
     } catch (error) {
       console.error("Get candidates error:", error);
       res.status(500).json({ message: "Failed to fetch candidates" });

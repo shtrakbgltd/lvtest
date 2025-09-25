@@ -13,6 +13,7 @@ export interface IStorage {
   getCandidateById(candidateId: number): Promise<Candidate | undefined>;
   getCandidateByToken(token: string): Promise<Candidate | undefined>;
   getCandidatesWithTestResults(): Promise<any[]>;
+  getCandidatesWithTestResultsPaginated(page: number, pageSize: number, statusFilter?: string): Promise<{ candidates: any[], total: number }>;
   updateCandidateStatus(candidateId: number, status: string): Promise<void>;
   
   // Test session operations
@@ -87,6 +88,49 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(candidates.createdAt));
     
     return result;
+  }
+
+  async getCandidatesWithTestResultsPaginated(page: number, pageSize: number, statusFilter?: string): Promise<{ candidates: any[], total: number }> {
+    const offsetValue = (page - 1) * pageSize;
+    
+    // Get total count
+    let countQuery = db
+      .select({ count: count() })
+      .from(candidates);
+
+    // Add status filter to count query if provided
+    if (statusFilter && statusFilter !== 'all') {
+      countQuery = countQuery.where(eq(candidates.status, statusFilter));
+    }
+
+    const [totalResult] = await countQuery;
+    const total = totalResult.count;
+
+    // Get paginated results
+    let dataQuery = db
+      .select({
+        id: candidates.id,
+        firstName: candidates.firstName,
+        lastName: candidates.lastName,
+        email: candidates.email,
+        status: candidates.status,
+        createdAt: candidates.createdAt,
+        testToken: candidates.testToken,
+        expiresAt: candidates.expiresAt
+      })
+      .from(candidates);
+
+    // Add status filter to data query if provided
+    if (statusFilter && statusFilter !== 'all') {
+      dataQuery = dataQuery.where(eq(candidates.status, statusFilter));
+    }
+
+    const result = await dataQuery
+      .orderBy(desc(candidates.createdAt))
+      .limit(pageSize)
+      .offset(offsetValue);
+    
+    return { candidates: result, total };
   }
 
   async updateCandidateStatus(candidateId: number, status: string): Promise<void> {
