@@ -12,10 +12,19 @@ import { ProgressBar } from "@/components/progress-bar";
 import { lsrpQuestions, surveyPages } from "@/lib/lsrp-questions";
 
 export default function CandidateTest() {
+  console.log(`[DEBUG] CandidateTest component mounting/re-rendering`);
+  console.log(`[DEBUG] Environment:`, import.meta.env.MODE);
+  console.log(`[DEBUG] Base URL:`, import.meta.env.BASE_URL);
+  console.log(`[DEBUG] Document ready state:`, document.readyState);
+  console.log(`[DEBUG] User Agent:`, navigator.userAgent);
+  
   const [, params] = useRoute("/lvts/test/:token");
   console.log(`[DEBUG] Frontend useRoute params:`, params);
   console.log(`[DEBUG] Frontend extracted token:`, params?.token);
   console.log(`[DEBUG] Frontend current window location:`, window.location.href);
+  console.log(`[DEBUG] Frontend pathname:`, window.location.pathname);
+  console.log(`[DEBUG] Frontend search:`, window.location.search);
+  console.log(`[DEBUG] Frontend hash:`, window.location.hash);
   
   const { toast } = useToast();
   const [currentPage, setCurrentPage] = useState(0);
@@ -30,16 +39,44 @@ export default function CandidateTest() {
     queryKey: ["/api/test", params?.token, "start"],
     queryFn: async () => {
       console.log(`[DEBUG] Frontend making API call to: /api/test/${params?.token}/start`);
-      const response = await fetch(`/api/test/${params?.token}/start`);
-      console.log(`[DEBUG] Frontend API response status:`, response.status);
-      if (!response.ok) {
-        const error = await response.json();
-        console.log(`[DEBUG] Frontend API error response:`, error);
-        throw new Error(error.message);
+      console.log(`[DEBUG] Full API URL:`, `${window.location.origin}/api/test/${params?.token}/start`);
+      
+      try {
+        const response = await fetch(`/api/test/${params?.token}/start`);
+        console.log(`[DEBUG] Frontend API response:`, {
+          status: response.status,
+          statusText: response.statusText,
+          headers: Object.fromEntries(response.headers.entries()),
+          url: response.url,
+          ok: response.ok
+        });
+        
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.log(`[DEBUG] Frontend API error text:`, errorText);
+          let error;
+          try {
+            error = JSON.parse(errorText);
+          } catch (e) {
+            error = { message: errorText || `HTTP ${response.status}` };
+          }
+          console.log(`[DEBUG] Frontend parsed API error:`, error);
+          throw new Error(error.message || `Request failed with status ${response.status}`);
+        }
+        
+        const data = await response.json();
+        console.log(`[DEBUG] Frontend API success response:`, data);
+        return data;
+      } catch (fetchError) {
+        console.error(`[DEBUG] Frontend fetch error:`, {
+          error: fetchError,
+          message: fetchError instanceof Error ? fetchError.message : String(fetchError),
+          stack: fetchError instanceof Error ? fetchError.stack : undefined,
+          token: params?.token,
+          url: window.location.href
+        });
+        throw fetchError;
       }
-      const data = await response.json();
-      console.log(`[DEBUG] Frontend API success response:`, data);
-      return data;
     },
     enabled: !!params?.token,
   });
@@ -83,15 +120,52 @@ export default function CandidateTest() {
     },
   });
 
+  // Global error handlers for debugging production issues
+  useEffect(() => {
+    const handleError = (event: ErrorEvent) => {
+      console.error(`[DEBUG] Global JavaScript Error:`, {
+        message: event.message,
+        filename: event.filename,
+        lineno: event.lineno,
+        colno: event.colno,
+        error: event.error,
+        stack: event.error?.stack,
+        timestamp: new Date().toISOString(),
+        url: window.location.href
+      });
+    };
+
+    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+      console.error(`[DEBUG] Unhandled Promise Rejection:`, {
+        reason: event.reason,
+        timestamp: new Date().toISOString(),
+        url: window.location.href,
+        stack: event.reason?.stack
+      });
+    };
+
+    window.addEventListener('error', handleError);
+    window.addEventListener('unhandledrejection', handleUnhandledRejection);
+
+    return () => {
+      window.removeEventListener('error', handleError);
+      window.removeEventListener('unhandledrejection', handleUnhandledRejection);
+    };
+  }, []);
+
   // Initialize test data from session
   useEffect(() => {
+    console.log(`[DEBUG] Initialize effect triggered, testSession:`, testSession);
     if (testSession?.session) {
+      console.log(`[DEBUG] Initializing from session data:`, testSession.session);
       setCurrentPage(testSession.session.currentPage || 0);
       setResponses(testSession.session.responses || {});
       setLatencies(testSession.session.latencies || {});
       setTimeRemaining(testSession.session.timeRemaining || 600);
       setTestStarted(true);
       setPageStartTime(Date.now());
+    } else {
+      console.log(`[DEBUG] No session data to initialize from`);
     }
   }, [testSession]);
 

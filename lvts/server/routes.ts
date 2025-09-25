@@ -189,7 +189,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         session: testSession
       });
     } catch (error) {
-      console.log(`[DEBUG] API /api/test/${token}/start - Error occurred:`, error);
+      console.log(`[DEBUG] API /api/test/${req.params.token}/start - Error occurred:`, error);
       console.error("Start test error:", error);
       res.status(500).json({ message: "Failed to start test" });
     }
@@ -199,10 +199,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/test/:token/session", async (req, res) => {
     try {
       const { token } = req.params;
+      console.log(`[DEBUG] API /api/test/${token}/session - Updating session with data:`, req.body);
       const updateData = updateTestSessionSchema.parse(req.body);
       
       const candidate = await storage.getCandidateByToken(token);
+      console.log(`[DEBUG] API /api/test/${token}/session - Candidate lookup result:`, candidate ? `Found candidate ${candidate.firstName} ${candidate.lastName} (ID: ${candidate.id})` : 'No candidate found');
       if (!candidate) {
+        console.log(`[DEBUG] API /api/test/${token}/session - Returning 404: Invalid test link`);
         return res.status(404).json({ message: "Invalid test link" });
       }
       
@@ -223,9 +226,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/test/:token/complete", async (req, res) => {
     try {
       const { token } = req.params;
+      console.log(`[DEBUG] API /api/test/${token}/complete - Starting test completion`);
       
       const candidate = await storage.getCandidateByToken(token);
+      console.log(`[DEBUG] API /api/test/${token}/complete - Candidate lookup result:`, candidate ? `Found candidate ${candidate.firstName} ${candidate.lastName} (ID: ${candidate.id})` : 'No candidate found');
       if (!candidate) {
+        console.log(`[DEBUG] API /api/test/${token}/complete - Returning 404: Invalid test link`);
         return res.status(404).json({ message: "Invalid test link" });
       }
       
