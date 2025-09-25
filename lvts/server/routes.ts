@@ -5,8 +5,31 @@ import { insertCandidateSchema, insertTestSessionSchema, updateTestSessionSchema
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { nanoid } from "nanoid";
+import rateLimit from "express-rate-limit";
 
 const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
+
+// Rate limiter for login attempts
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5, // 5 attempts per window per IP
+  skipSuccessfulRequests: true, // Don't count successful logins
+  skipFailedRequests: false, // Count failed attempts
+  standardHeaders: true, // Return rate limit info in headers
+  legacyHeaders: false, // Disable X-RateLimit-* headers
+  message: {
+    error: "Too many login attempts from this IP. Please try again in 15 minutes.",
+    retryAfter: "15 minutes"
+  },
+  // Handler for when rate limit is exceeded
+  handler: (req, res) => {
+    console.log(`Rate limit exceeded for IP: ${req.ip} at ${new Date().toISOString()}`);
+    res.status(429).json({
+      error: "Too many login attempts from this IP. Please try again in 15 minutes.",
+      retryAfter: "15 minutes"
+    });
+  }
+});
 
 // Middleware to verify admin JWT token
 function verifyAdmin(req: any, res: any, next: any) {
@@ -27,7 +50,7 @@ function verifyAdmin(req: any, res: any, next: any) {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Admin login
-  app.post("/api/admin/login", async (req, res) => {
+  app.post("/api/admin/login", loginLimiter, async (req, res) => {
     try {
       const { username, password } = req.body;
       
