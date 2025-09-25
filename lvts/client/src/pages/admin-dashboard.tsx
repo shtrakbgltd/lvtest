@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "@/components/ui/pagination";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
@@ -26,6 +27,8 @@ export default function AdminDashboard() {
   const [showGeneratedLink, setShowGeneratedLink] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize] = useState(10);
 
   // Check auth on mount
   useEffect(() => {
@@ -59,10 +62,16 @@ export default function AdminDashboard() {
   });
 
   // Get candidates list
-  const { data: candidates } = useQuery({
-    queryKey: ["/api/admin/candidates"],
+  const { data: candidatesData } = useQuery({
+    queryKey: ["/api/admin/candidates", currentPage, pageSize, statusFilter],
     queryFn: async () => {
-      const response = await fetch("/api/admin/candidates", {
+      const params = new URLSearchParams({
+        page: currentPage.toString(),
+        pageSize: pageSize.toString(),
+        ...(statusFilter !== "all" && { status: statusFilter }),
+      });
+      
+      const response = await fetch(`/api/admin/candidates?${params}`, {
         headers: {
           Authorization: `Bearer ${localStorage.getItem("adminToken")}`,
         },
@@ -72,11 +81,9 @@ export default function AdminDashboard() {
     },
   });
 
-  // Filter candidates based on status
-  const filteredCandidates = candidates?.filter((candidate: any) => {
-    if (statusFilter === "all") return true;
-    return candidate.status === statusFilter;
-  }) || [];
+  // Extract candidates and pagination info from API response
+  const candidates = candidatesData?.candidates || [];
+  const pagination = candidatesData?.pagination || { page: 1, pageSize: 10, total: 0, totalPages: 0 };
 
   const addCandidateMutation = useMutation({
     mutationFn: async (data: CandidateForm) => {
@@ -169,6 +176,15 @@ export default function AdminDashboard() {
     if (window.confirm(`Are you sure you want to permanently delete ${candidateName} and all their test results? This action cannot be undone.`)) {
       deleteCandidateMutation.mutate(candidateId);
     }
+  };
+
+  const handleStatusFilterChange = (value: string) => {
+    setStatusFilter(value);
+    setCurrentPage(1); // Reset to first page when filter changes
+  };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
   };
 
   const getStatusBadge = (status: string) => {
@@ -388,7 +404,7 @@ export default function AdminDashboard() {
                   <Label htmlFor="status-filter" className="text-sm font-medium">
                     Status:
                   </Label>
-                  <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <Select value={statusFilter} onValueChange={handleStatusFilterChange}>
                     <SelectTrigger className="w-48">
                       <SelectValue placeholder="Select status" />
                     </SelectTrigger>
@@ -425,7 +441,7 @@ export default function AdminDashboard() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredCandidates?.map((candidate: any) => (
+                    {candidates?.map((candidate: any) => (
                       <TableRow key={candidate.id} className="hover:bg-neutral-50">
                         <TableCell>
                           <div className="flex items-center">
@@ -510,6 +526,62 @@ export default function AdminDashboard() {
                   </TableBody>
                 </Table>
               </div>
+              
+              {/* Pagination Controls */}
+              {pagination.totalPages > 1 && (
+                <div className="px-6 py-4 border-t border-neutral-200">
+                  <div className="flex items-center justify-between">
+                    <div className="text-sm text-neutral-500">
+                      Showing {((pagination.page - 1) * pagination.pageSize) + 1} to{" "}
+                      {Math.min(pagination.page * pagination.pageSize, pagination.total)} of{" "}
+                      {pagination.total} candidates
+                    </div>
+                    <Pagination>
+                      <PaginationContent>
+                        <PaginationItem>
+                          <PaginationPrevious 
+                            className={pagination.page <= 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                            onClick={() => pagination.page > 1 && handlePageChange(pagination.page - 1)}
+                            data-testid="button-previous-page"
+                          />
+                        </PaginationItem>
+                        
+                        {/* Page numbers */}
+                        {Array.from({ length: Math.min(5, pagination.totalPages) }, (_, i) => {
+                          const pageNumber = Math.max(1, Math.min(
+                            pagination.totalPages - 4,
+                            pagination.page - 2
+                          )) + i;
+                          
+                          if (pageNumber <= pagination.totalPages) {
+                            return (
+                              <PaginationItem key={pageNumber}>
+                                <PaginationLink
+                                  isActive={pageNumber === pagination.page}
+                                  onClick={() => handlePageChange(pageNumber)}
+                                  className="cursor-pointer"
+                                  data-testid={`button-page-${pageNumber}`}
+                                >
+                                  {pageNumber}
+                                </PaginationLink>
+                              </PaginationItem>
+                            );
+                          }
+                          return null;
+                        })}
+                        
+                        <PaginationItem>
+                          <PaginationNext 
+                            className={pagination.page >= pagination.totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                            onClick={() => pagination.page < pagination.totalPages && handlePageChange(pagination.page + 1)}
+                            data-testid="button-next-page"
+                          />
+                        </PaginationItem>
+                      </PaginationContent>
+                    </Pagination>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

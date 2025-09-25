@@ -94,41 +94,46 @@ export class DatabaseStorage implements IStorage {
     const offsetValue = (page - 1) * pageSize;
     
     // Get total count
-    let countQuery = db
-      .select({ count: count() })
-      .from(candidates);
+    const totalQuery = statusFilter && statusFilter !== 'all'
+      ? db.select({ count: count() }).from(candidates).where(eq(candidates.status, statusFilter))
+      : db.select({ count: count() }).from(candidates);
 
-    // Add status filter to count query if provided
-    if (statusFilter && statusFilter !== 'all') {
-      countQuery = countQuery.where(eq(candidates.status, statusFilter));
-    }
-
-    const [totalResult] = await countQuery;
+    const [totalResult] = await totalQuery;
     const total = totalResult.count;
 
-    // Get paginated results
-    let dataQuery = db
-      .select({
-        id: candidates.id,
-        firstName: candidates.firstName,
-        lastName: candidates.lastName,
-        email: candidates.email,
-        status: candidates.status,
-        createdAt: candidates.createdAt,
-        testToken: candidates.testToken,
-        expiresAt: candidates.expiresAt
-      })
-      .from(candidates);
+    // Get paginated results  
+    const dataQuery = statusFilter && statusFilter !== 'all'
+      ? db.select({
+          id: candidates.id,
+          firstName: candidates.firstName,
+          lastName: candidates.lastName,
+          email: candidates.email,
+          status: candidates.status,
+          createdAt: candidates.createdAt,
+          testToken: candidates.testToken,
+          expiresAt: candidates.expiresAt
+        })
+        .from(candidates)
+        .where(eq(candidates.status, statusFilter))
+        .orderBy(desc(candidates.createdAt))
+        .limit(pageSize)
+        .offset(offsetValue)
+      : db.select({
+          id: candidates.id,
+          firstName: candidates.firstName,
+          lastName: candidates.lastName,
+          email: candidates.email,
+          status: candidates.status,
+          createdAt: candidates.createdAt,
+          testToken: candidates.testToken,
+          expiresAt: candidates.expiresAt
+        })
+        .from(candidates)
+        .orderBy(desc(candidates.createdAt))
+        .limit(pageSize)
+        .offset(offsetValue);
 
-    // Add status filter to data query if provided
-    if (statusFilter && statusFilter !== 'all') {
-      dataQuery = dataQuery.where(eq(candidates.status, statusFilter));
-    }
-
-    const result = await dataQuery
-      .orderBy(desc(candidates.createdAt))
-      .limit(pageSize)
-      .offset(offsetValue);
+    const result = await dataQuery;
     
     return { candidates: result, total };
   }
