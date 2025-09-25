@@ -25,6 +25,9 @@ export interface IStorage {
   // Delete operations
   deleteCandidate(candidateId: number): Promise<void>;
   
+  // Password operations
+  updateUserPassword(userId: number, hashedPassword: string): Promise<void>;
+  
   // Dashboard stats
   getDashboardStats(): Promise<any>;
 }
@@ -201,6 +204,13 @@ export class DatabaseStorage implements IStorage {
     await db
       .delete(candidates)
       .where(eq(candidates.id, candidateId));
+  }
+
+  async updateUserPassword(userId: number, hashedPassword: string): Promise<void> {
+    await db
+      .update(users)
+      .set({ password: hashedPassword })
+      .where(eq(users.id, userId));
   }
 
   async getDashboardStats(): Promise<any> {
