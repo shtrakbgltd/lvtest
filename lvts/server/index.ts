@@ -14,6 +14,16 @@ app.use((req, res, next) => {
   // Debug log for test routes
   if (req.path.includes('/lvts/test/')) {
     console.log(`[DEBUG] Test route request detected - Method: ${req.method}, Path: ${req.path}, Original URL: ${req.originalUrl}`);
+    console.log(`[DEBUG] Test route environment: ${process.env.NODE_ENV}`);
+    console.log(`[DEBUG] Test route headers:`, req.headers);
+    console.log(`[DEBUG] Test route user-agent:`, req.get('user-agent'));
+    console.log(`[DEBUG] Test route referrer:`, req.get('referrer') || 'none');
+  }
+  
+  // Debug log for static asset requests
+  if (req.path.includes('/assets/') || req.path.includes('.js') || req.path.includes('.css')) {
+    console.log(`[DEBUG] Static asset request - Method: ${req.method}, Path: ${req.path}, Original URL: ${req.originalUrl}`);
+    console.log(`[DEBUG] Asset request environment: ${process.env.NODE_ENV}`);
   }
 
   const originalResJson = res.json;

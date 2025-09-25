@@ -209,15 +209,34 @@ export function serveStatic(app: Express) {
     res.status(200).set({ "Content-Type": "text/html" }).end(redirectHtml);
   });
 
-  // Serve static assets under /lvts
-  app.use("/lvts", express.static(distPath));
+  // Serve static assets under /lvts with debug logging
+  app.use("/lvts", (req, res, next) => {
+    console.log(`[DEBUG] PROD Static middleware - serving static file: ${req.path}`);
+    console.log(`[DEBUG] PROD Dist path: ${distPath}`);
+    console.log(`[DEBUG] PROD Requested file path: ${path.resolve(distPath, req.path.replace('/lvts', ''))}`);
+    console.log(`[DEBUG] PROD File exists:`, fs.existsSync(path.resolve(distPath, req.path.replace('/lvts', ''))));
+    next();
+  }, express.static(distPath));
 
   // Serve the React app only under /lvts path
   app.get("/lvts", (_req, res) => {
-    res.sendFile(path.resolve(distPath, "index.html"));
+    console.log(`[DEBUG] PROD Serving index.html for /lvts`);
+    const indexPath = path.resolve(distPath, "index.html");
+    console.log(`[DEBUG] PROD Index file path: ${indexPath}`);
+    console.log(`[DEBUG] PROD Index file exists:`, fs.existsSync(indexPath));
+    res.sendFile(indexPath);
   });
 
-  app.use("/lvts/*", (_req, res) => {
-    res.sendFile(path.resolve(distPath, "index.html"));
+  app.use("/lvts/*", (req, res) => {
+    console.log(`[DEBUG] PROD Serving React app for: ${req.originalUrl}`);
+    const indexPath = path.resolve(distPath, "index.html");
+    console.log(`[DEBUG] PROD Index file path: ${indexPath}`);
+    console.log(`[DEBUG] PROD Index file exists:`, fs.existsSync(indexPath));
+    if (fs.existsSync(indexPath)) {
+      res.sendFile(indexPath);
+    } else {
+      console.error(`[DEBUG] PROD ERROR: Index file does not exist at ${indexPath}`);
+      res.status(404).send('React app not found');
+    }
   });
 }
