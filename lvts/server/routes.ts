@@ -150,7 +150,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Change admin password
-  app.post("/api/admin/change-password", verifyAdmin, async (req, res) => {
+  app.post("/api/admin/change-password", verifyAdmin, async (req: any, res) => {
     try {
       const { currentPassword, newPassword, confirmPassword } = req.body;
       const userId = req.user.id;
